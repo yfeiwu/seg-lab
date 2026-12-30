@@ -1,0 +1,757 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="像素实验室：在浏览器里体验真实的实例分割，看 YOLOv8n-seg 如何用 32 张原型掩码和 32 个系数拼出每个物体的轮廓。"
+    />
+    <meta name="theme-color" content="#F3EEE2" />
+    <title data-i18n="meta.title">像素实验室 · 从检测框到像素级遮罩，看懂实例分割</title>
+    <script>
+      document.documentElement.classList.add('js');
+    </script>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="preload" href="fonts/smiley/SmileySans-Oblique.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <link rel="stylesheet" href="fonts/noto-sans-sc/noto-sans-sc.css" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#demo" data-i18n="nav.skip">跳到分割演示</a>
+
+    <!-- ───────────── 顶部导航 ───────────── -->
+    <header class="site-header" id="siteHeader">
+      <div class="container header-inner">
+        <a class="brand" href="#top" aria-label="像素实验室 首页" data-i18n-attr="aria-label:nav.brandAria">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <rect x="3" y="3" width="34" height="34" rx="10" fill="#13211F" />
+              <path d="M9.5 22.5c0-6.2 4.8-10.6 10-10.6 3.2 0 5.2 1.4 6.6 3.4 1.6-.8 2.8-1.2 4.2-.6 3.2 1.4 3.8 5.2 2.6 8.6-1.4 4-4.8 6.2-8.8 6.8-5.2.8-9.8 0-12.4-2.6-1.4-1.4-2.2-2.8-2.2-5z" fill="#FF5B2E" />
+              <path d="M15 21.5c.6-2.6 2.6-4.6 5.2-5.4" stroke="#FFF9EF" stroke-width="2" stroke-linecap="round" />
+              <circle cx="28.5" cy="13.5" r="2.6" fill="#F4C55B" />
+            </svg>
+          </span>
+          <span class="brand-text">
+            <strong data-i18n="brand.name">像素实验室</strong>
+            <small>SEG-LAB</small>
+          </span>
+        </a>
+
+        <nav class="main-nav" aria-label="页面导航" data-i18n-attr="aria-label:nav.aria">
+          <a class="nav-link" href="#demo" data-nav="demo" data-i18n="nav.demo">分割演示</a>
+          <a class="nav-link" href="#concepts" data-nav="concepts" data-i18n="nav.concepts">核心概念</a>
+          <a class="nav-link" href="#anatomy" data-nav="anatomy" data-i18n="nav.anatomy">掩码解剖台</a>
+          <a class="nav-link" href="#compare" data-nav="compare" data-i18n="nav.compare">语义 vs 实例</a>
+          <a class="nav-link" href="#quiz" data-nav="quiz" data-i18n="nav.quiz">小测</a>
+        </nav>
+
+        <div class="header-actions">
+          <div class="lang-switch" id="langSwitch" role="group" data-i18n-attr="aria-label:nav.langAria">
+            <button type="button" class="lang-btn is-active" data-lang="zh" aria-pressed="true">中</button>
+            <button type="button" class="lang-btn" data-lang="en" aria-pressed="false">EN</button>
+          </div>
+          <span class="model-pill" id="navModelPill" data-state="loading" title="模型完全在你的浏览器中运行" data-i18n-attr="title:nav.modelTitle">
+            <i aria-hidden="true"></i>
+            <span id="navModelText">模型加载中…</span>
+          </span>
+          <a href="#demo" class="btn btn-ink btn-sm"
+            ><span data-i18n="nav.start">开始分割</span>
+            <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M3.5 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="top">
+      <!-- ───────────── 首屏 ───────────── -->
+      <section class="hero" aria-labelledby="heroTitle">
+        <div class="hero-backdrop" aria-hidden="true"></div>
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <p class="eyebrow reveal"><i class="eyebrow-dot"></i> <span data-i18n="hero.eyebrow">零基础 · 交互式 AI 视觉课</span></p>
+            <h1 class="hero-title reveal" id="heroTitle" data-i18n-html="hero.titleHtml">
+              框住它之后，<br />
+              再<span class="hl">描出</span>它的轮廓<span class="qmark">。</span>
+            </h1>
+            <p class="hero-lead reveal" data-i18n-html="hero.leadHtml">
+              上传一张照片，看实例分割模型在浏览器里把每个物体<strong>逐像素抠出来</strong>。每个实例的遮罩，其实只是 <strong>32 个数字</strong>乘上 32 张共享原型拼出来的——这一页把它拆开给你看。
+            </p>
+            <div class="hero-cta reveal">
+              <button class="btn btn-primary btn-lg" id="heroUploadBtn" type="button">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M10 13.5V4.5M6.2 7.8 10 4l3.8 3.8M4 13.2v1.6A1.2 1.2 0 0 0 5.2 16h9.6a1.2 1.2 0 0 0 1.2-1.2v-1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+                <span data-i18n="hero.upload">上传一张图片</span>
+              </button>
+              <a class="btn btn-ghost btn-lg" href="#concepts"
+                ><span data-i18n="hero.concepts">先看看原理</span>
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="M8 3v9M4 8.5l4 4 4-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </a>
+            </div>
+            <ul class="hero-facts reveal">
+              <li>
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3.2 8.4 3 3 6.6-7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                <span data-i18n="hero.fact1">模型在你的浏览器里运行</span>
+              </li>
+              <li>
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3.2 8.4 3 3 6.6-7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                <span data-i18n="hero.fact2">图片不会上传</span>
+              </li>
+              <li>
+                <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3.2 8.4 3 3 6.6-7" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                <span data-i18n="hero.fact3">无需注册</span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="hero-visual reveal" aria-hidden="true">
+            <div class="hv-sun"></div>
+            <div class="hv-dots"></div>
+            <div class="photo-card">
+              <div class="photo-frame">
+                <img src="samples/street.jpg" alt="" width="478" height="640" />
+                <img class="hero-mask" src="hero/street-mask.png" alt="" width="478" height="640" />
+                <span class="corner c-tl"></span><span class="corner c-tr"></span>
+                <span class="corner c-bl"></span><span class="corner c-br"></span>
+                <span class="scan-beam"></span>
+                <span class="frame-tag">SEG · 640 → 160</span>
+              </div>
+              <div class="photo-caption">
+                <span data-i18n="hero.inputLabel">输入图像</span>
+                <span data-i18n="hero.channels">3 通道 · RGB</span>
+              </div>
+            </div>
+
+            <div class="float-card det-card">
+              <span class="fc-label" data-i18n="hero.maskLabel">SEGMENTED · 分割结果</span>
+              <div class="fc-main" data-i18n-html="hero.maskMainHtml"><strong>3</strong><span>个实例</span></div>
+              <div class="fc-rows">
+                <span><i style="background: #ff5b2e"></i><b data-i18n="hero.maskRow1">人</b><em>91%</em></span>
+                <span><i style="background: #0c8f7b"></i><b data-i18n="hero.maskRow2">雨伞</b><em>70%</em></span>
+                <span><i style="background: #2e63e7"></i><b data-i18n="hero.maskRow3">汽车</b><em>43%</em></span>
+              </div>
+              <div class="fc-foot"><span data-i18n="hero.maskFoot">掩码阈值 0.50</span><span>NMS · IoU 0.45</span></div>
+            </div>
+
+            <div class="float-chip chip-tensor">
+              <span><small data-i18n="hero.tensorLabel">输出张量</small><b>116 × 8400 + 32 原型</b></span>
+            </div>
+
+            <div class="float-chip chip-flow">
+              <span data-i18n="hero.flow1">32 原型</span><i>×</i><span data-i18n="hero.flow2">32 系数</span><i>→</i><span data-i18n="hero.flow3">逐像素遮罩</span>
+            </div>
+
+            <div class="hv-badge">
+              <svg viewBox="0 0 100 100" class="hv-badge-ring">
+                <defs>
+                  <path id="circlePath" d="M 50,50 m -36,0 a 36,36 0 1,1 72,0 a 36,36 0 1,1 -72,0" />
+                </defs>
+                <text>
+                  <textPath href="#circlePath" startOffset="0%">DETECT · SEGMENT · PROTOTYPE · MASK · DETECT · SEGMENT · PROTOTYPE · MASK · </textPath>
+                </text>
+              </svg>
+              <span class="hv-badge-core">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M5 12.5c0-4 3-7 6.4-7 2 0 3.3.9 4.2 2.2 1-.5 1.8-.8 2.7-.4 2 .9 2.4 3.3 1.6 5.5-.9 2.5-3 3.9-5.6 4.3-3.3.5-6.2 0-7.8-1.7-.9-.9-1.5-1.8-1.5-2.9Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" />
+                  <circle cx="16.5" cy="7.5" r="1.6" fill="currentColor" />
+                </svg>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="container">
+          <div class="stat-strip reveal">
+            <div class="stat-item">
+              <span class="stat-num">80</span>
+              <span class="stat-label" data-i18n-html="hero.stat1Html"><b>个类别</b>COCO 80 类</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-num">32</span>
+              <span class="stat-label" data-i18n-html="hero.stat2Html"><b>张原型掩码</b>每张 160 × 160</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-num">3.4<small>M</small></span>
+              <span class="stat-label" data-i18n-html="hero.stat3Html"><b>个参数</b>YOLOv8n-seg 轻量网络</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-num">0</span>
+              <span class="stat-label" data-i18n-html="hero.stat4Html"><b>张图片上传</b>全部在浏览器本地计算</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────── 01 分割演示 ───────────── -->
+      <section class="section" id="demo" aria-labelledby="demoTitle">
+        <div class="container">
+          <header class="section-head reveal">
+            <div class="section-kicker"><span class="num">01</span><span class="line"></span><span data-i18n="demo.kicker">动手试一试 · LIVE DEMO</span></div>
+            <h2 id="demoTitle" data-i18n-html="demo.titleHtml">给每个物体，<br class="br-wide" />描出它的轮廓</h2>
+            <p class="section-lead" data-i18n-html="demo.leadHtml">
+              选一张示例图，或上传你电脑里的照片。下面是一次<strong>真实的实例分割</strong>：模型在浏览器本地运行，每个遮罩都来自真实推理，不是预设答案。
+            </p>
+          </header>
+
+          <div class="console reveal" id="console">
+            <!-- 控制台顶栏 -->
+            <div class="console-top">
+              <div class="console-traffic" aria-hidden="true"><i></i><i></i><i></i></div>
+              <div class="console-title"><span data-i18n="demo.consoleTitle">segmentation_console</span> <span data-i18n="demo.consoleSub">— 实时推理</span></div>
+              <div class="console-status" id="modelBadge" data-state="loading">
+                <i aria-hidden="true"></i>
+                <span id="modelStatusText">正在加载模型…</span>
+              </div>
+            </div>
+
+            <div class="console-grid">
+              <!-- 输入区 -->
+              <div class="input-pane">
+                <div class="pane-label"><span><b>01</b> <span data-i18n="demo.inputPane">/ 输入</span></span><span id="inputMeta">正在载入示例图</span></div>
+
+                <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="点击或拖拽图片到此处上传" data-i18n-attr="aria-label:demo.dropAria">
+                  <div class="stage-wrap" id="stageWrap">
+                    <canvas id="stageCanvas" class="stage-canvas" width="640" height="420" data-i18n-attr="aria-label:demo.stageAria" aria-label="带分割遮罩的图片画布"></canvas>
+                  </div>
+                  <div class="drop-placeholder" id="dropPlaceholder" hidden>
+                    <span class="drop-icon" aria-hidden="true">
+                      <svg viewBox="0 0 40 40" fill="none"><rect x="5" y="7" width="30" height="26" rx="7" stroke="currentColor" stroke-width="2" /><circle cx="14.5" cy="16" r="2.6" fill="currentColor" /><path d="m8.5 29 8.5-8 5.5 5 4-3.5 5.5 5.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                    </span>
+                    <strong data-i18n="demo.dropTitle">把图片拖到这里</strong>
+                    <span data-i18n="demo.dropSub">或点击选择文件 · JPG / PNG / WebP</span>
+                  </div>
+                  <span class="corner c-tl"></span><span class="corner c-tr"></span>
+                  <span class="corner c-bl"></span><span class="corner c-br"></span>
+                  <span class="scan-beam" id="scanBeam"></span>
+                  <span class="stage-tag" id="stageTag">示例 · 雨天街头</span>
+                </div>
+
+                <div class="stage-under">
+                  <div class="letterbox-card">
+                    <div class="seen-head"><span data-i18n="demo.seenLabel">模型生成的掩码</span><span class="mono">160 × 160</span></div>
+                    <div class="letterbox-wrap"><canvas id="nativeMask" width="160" height="160" aria-hidden="true"></canvas></div>
+                    <p class="letterbox-note" data-i18n="demo.seenNote">掩码原生分辨率 160×160，贴回原图时放大 4 倍以上</p>
+                  </div>
+                  <div class="input-actions">
+                    <button class="btn btn-orange" id="uploadBtn" type="button">
+                      <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 13.5V4.5M6.2 7.8 10 4l3.8 3.8M4 13.2v1.6A1.2 1.2 0 0 0 5.2 16h9.6a1.2 1.2 0 0 0 1.2-1.2v-1.6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+                      <span data-i18n="demo.uploadBtn">上传我的照片</span>
+                    </button>
+                    <p class="privacy-note">
+                      <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="3.2" y="7" width="9.6" height="6.6" rx="1.8" stroke="currentColor" stroke-width="1.4" /><path d="M5.4 7V5.2a2.6 2.6 0 0 1 5.2 0V7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
+                      <span data-i18n="demo.privacy">图片只在当前浏览器中处理，不会上传到任何服务器</span>
+                    </p>
+                    <p class="click-hint" data-i18n="demo.clickHint">提示：点画面上的遮罩，或在右侧列表里点一行，可以单独看这个实例的轮廓与掩码来源。</p>
+                  </div>
+                </div>
+                <input type="file" id="fileInput" accept="image/*" hidden />
+
+                <div class="samples">
+                  <div class="samples-head"><span data-i18n="demo.samplesHead">没有合适的照片？点一张试试</span><span class="samples-tip" data-i18n="demo.samplesTip">8 张离线示例</span></div>
+                  <div class="sample-strip" id="sampleStrip" role="group" aria-label="示例图片" data-i18n-attr="aria-label:demo.samplesAria"></div>
+                </div>
+              </div>
+
+              <!-- 输出区 -->
+              <div class="result-pane" aria-live="polite">
+                <div class="pane-label"><span><b>02</b> <span data-i18n="demo.outputPane">/ 输出</span></span><span id="runMeta">—</span></div>
+
+                <!-- 加载态 -->
+                <div class="result-state state-loading" id="resultLoading">
+                  <div class="loading-orb" aria-hidden="true"><i></i><i></i><i></i></div>
+                  <strong data-i18n="demo.loadingTitle">正在加载 YOLOv8n-seg 模型…</strong>
+                  <p data-i18n="demo.loadingSub">首次打开需要读取约 13 MB 的本地模型文件并编译运行环境，通常只需几秒。</p>
+                  <div class="skeleton-lines" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+                </div>
+
+                <!-- 结果态 -->
+                <div class="result-state state-live" id="resultLive" hidden>
+                  <div class="stat-row">
+                    <div class="stat-box"><span data-i18n="demo.statRaw">候选框</span><strong id="statRaw">8400</strong></div>
+                    <div class="stat-box"><span id="statFilterLabel" data-i18n="demo.statFilter">过阈值</span><strong id="statFiltered">0</strong></div>
+                    <div class="stat-box is-accent"><span id="statKeepLabel" data-i18n="demo.statKeep">NMS 后</span><strong id="statKept">0</strong></div>
+                  </div>
+
+                  <div class="controls">
+                    <div class="control-row">
+                      <label for="confSlider"><span data-i18n="demo.confLabel">置信度阈值</span><output id="confValue">0.25</output></label>
+                      <input type="range" id="confSlider" min="0.05" max="0.95" step="0.01" value="0.25" />
+                      <p class="control-hint" data-i18n="demo.confHint">低于这个分数的候选框直接丢弃；阈值越低，留下的实例越多。</p>
+                    </div>
+                    <div class="control-row" id="iouRow">
+                      <label for="iouSlider"><span data-i18n="demo.iouLabel">IoU 阈值</span><output id="iouValue">0.45</output></label>
+                      <input type="range" id="iouSlider" min="0.1" max="0.9" step="0.01" value="0.45" />
+                      <p class="control-hint" data-i18n="demo.iouHint">两个同类框的重叠度超过它，只保留分数高的那个，它的遮罩也一起留下。</p>
+                    </div>
+                    <div class="control-row" id="maskRow">
+                      <label for="maskSlider"><span data-i18n="demo.maskThrLabel">掩码阈值</span><output id="maskValue">0.50</output></label>
+                      <input type="range" id="maskSlider" min="0.1" max="0.9" step="0.05" value="0.5" />
+                      <p class="control-hint" data-i18n="demo.maskThrHint">每个像素的得分超过它才涂色。只影响遮罩的胖瘦，不会重新跑模型。</p>
+                    </div>
+                    <label class="switch-row" for="nmsToggle">
+                      <input type="checkbox" id="nmsToggle" checked />
+                      <span class="switch-ui" aria-hidden="true"></span>
+                      <span class="switch-text" data-i18n="demo.nmsLabel">NMS 去重</span>
+                      <small data-i18n="demo.nmsHint">关掉它，看看同一物体会留下多少个重复遮罩</small>
+                    </label>
+                    <label class="switch-row" for="boxToggle">
+                      <input type="checkbox" id="boxToggle" checked />
+                      <span class="switch-ui" aria-hidden="true"></span>
+                      <span class="switch-text" data-i18n="demo.boxLabel">显示检测框</span>
+                      <small data-i18n="demo.boxHint">关掉框线，只看遮罩与轮廓</small>
+                    </label>
+                  </div>
+
+                  <div class="det-head"><span data-i18n="demo.instHead">分割实例</span><span id="instCountMeta" class="mono">0 个</span></div>
+                  <ol class="det-list" id="instList"></ol>
+                  <p class="det-empty" id="instEmpty" hidden>这个阈值下没有检测到物体，试着把置信度阈值调低一点。</p>
+                  <div class="sel-info" id="selInfo" hidden></div>
+                </div>
+
+                <!-- 错误态 -->
+                <div class="result-state state-error" id="resultError" hidden>
+                  <span class="error-icon" aria-hidden="true">!</span>
+                  <strong data-i18n="demo.errTitle">这次没有分割成功</strong>
+                  <p id="errorText" data-i18n="demo.errText">请换一张图片再试，或刷新页面重新加载模型。</p>
+                  <button class="btn btn-orange btn-sm" id="retryBtn" type="button" data-i18n="demo.retry">再试一次</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 模型的“视力测试” -->
+            <div class="vision-test">
+              <div class="vt-copy">
+                <span class="mini-label" data-i18n="demo.vtLabel">趣味实验 · 模型的“视力测试”</span>
+                <h3 data-i18n="demo.vtTitle">换一种画质，轮廓还描得准吗？</h3>
+                <p id="modeDesc">模型看到的是原图。换成马赛克、黑白或模糊，再让它分割一次。</p>
+              </div>
+              <div class="vt-controls">
+                <div class="seg-control seg-dark" id="modeControl" role="group" aria-label="选择输入处理方式" data-i18n-attr="aria-label:demo.vtAria">
+                  <button type="button" class="seg-btn is-active" data-mode="normal" data-i18n="demo.modeNormal">原图</button>
+                  <button type="button" class="seg-btn" data-mode="pixel" data-i18n="demo.modePixel">马赛克 32×32</button>
+                  <button type="button" class="seg-btn" data-mode="gray" data-i18n="demo.modeGray">黑白</button>
+                  <button type="button" class="seg-btn" data-mode="blur" data-i18n="demo.modeBlur">模糊</button>
+                </div>
+                <p class="vt-hint" data-i18n="demo.vtHint">每次切换都会重新跑一遍模型，稍等片刻。</p>
+              </div>
+            </div>
+
+            <!-- 四步流程 -->
+            <div class="pipeline-strip">
+              <div class="pipeline-head"><span class="mini-label" data-i18n="demo.pipelineHead">刚才发生了什么？</span><span data-i18n="demo.pipelineSub">一次分割的四道工序</span></div>
+              <ol class="pipeline">
+                <li>
+                  <span class="pl-num">1</span>
+                  <div>
+                    <b data-i18n="demo.step1Title">缩放补边</b>
+                    <p data-i18n="demo.step1Text">把整张图等比缩到 640 像素以内，空出的地方补灰边，得到 640 × 640 × 3 的输入。</p>
+                  </div>
+                </li>
+                <li>
+                  <span class="pl-num">2</span>
+                  <div>
+                    <b data-i18n="demo.step2Title">双头一次前向</b>
+                    <p data-i18n="demo.step2Text">模型同时输出两样东西：8400 个候选框的 116 维向量（4 坐标 + 80 类分数 + 32 个掩码系数），以及 32 张 160×160 的共享原型掩码。</p>
+                  </div>
+                </li>
+                <li>
+                  <span class="pl-num">3</span>
+                  <div>
+                    <b data-i18n="demo.step3Title">阈值与 NMS</b>
+                    <p data-i18n="demo.step3Text">和纯检测一样，先按类别分数过阈值，再按 IoU 做 NMS 去重；每个留下来的实例同时带走自己的 32 个掩码系数。</p>
+                  </div>
+                </li>
+                <li>
+                  <span class="pl-num">4</span>
+                  <div>
+                    <b data-i18n="demo.step4Title">系数 × 原型</b>
+                    <p data-i18n="demo.step4Text">用实例的 32 个系数对 32 张原型加权求和，过 sigmoid 得到像素分数，按检测框裁剪、按阈值二值化，再放大贴回原图坐标。</p>
+                  </div>
+                </li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────── 02 核心概念 ───────────── -->
+      <section class="section section-alt" id="concepts" aria-labelledby="conceptsTitle">
+        <div class="container">
+          <header class="section-head reveal">
+            <div class="section-kicker"><span class="num">02</span><span class="line"></span><span data-i18n="concepts.kicker">核心概念 · CONCEPTS</span></div>
+            <h2 id="conceptsTitle" data-i18n-html="concepts.titleHtml">分类、检测、分割，<br class="br-wide" />到底在回答什么问题？</h2>
+            <p class="section-lead" data-i18n-html="concepts.leadHtml">
+              同样是“看图”，几种任务的输出粒度完全不同。分割比检测多走了一步：<strong>不止说“在哪里”，还要说“轮廓长什么样”</strong>。
+            </p>
+          </header>
+
+          <div class="task-cards reveal">
+            <article class="task-card">
+              <div class="task-icon tk-cls" aria-hidden="true">
+                <svg viewBox="0 0 48 48" fill="none"><rect x="6" y="9" width="36" height="30" rx="8" stroke="currentColor" stroke-width="2.2" /><path d="M15 27c2.2-6 6-9 9-9s6.8 3 9 9" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /><circle cx="19" cy="18" r="2" fill="currentColor" /><circle cx="29" cy="18" r="2" fill="currentColor" /></svg>
+              </div>
+              <span class="task-tag" data-i18n="concepts.c1Tag">分类 · Classification</span>
+              <h3 data-i18n="concepts.c1Title">整张图，一个标签</h3>
+              <p data-i18n="concepts.c1Text">回答“这张图里有什么”。输出 1 个类别和它的概率，不关心东西在什么位置，更不管轮廓。</p>
+              <p class="task-eg"><b data-i18n="concepts.egLabel">例子</b><span data-i18n="concepts.c1Eg">“这是一只猫，92%”</span></p>
+              <span class="task-out" data-i18n="concepts.c1Out">输出：1 个标签</span>
+            </article>
+            <article class="task-card">
+              <div class="task-icon tk-det" aria-hidden="true">
+                <svg viewBox="0 0 48 48" fill="none"><rect x="6" y="9" width="36" height="30" rx="8" stroke="currentColor" stroke-width="2.2" /><rect x="12" y="15" width="13" height="13" rx="2.5" stroke="currentColor" stroke-width="2.2" /><rect x="24" y="22" width="16" height="12" rx="2.5" stroke="currentColor" stroke-width="2.2" /><circle cx="37" cy="13" r="2.4" fill="currentColor" /></svg>
+              </div>
+              <span class="task-tag" data-i18n="concepts.c2Tag">检测 · Detection</span>
+              <h3 data-i18n="concepts.c2Title">每个物体，一个框</h3>
+              <p data-i18n="concepts.c2Text">回答“这里有什么、在哪里、有多大把握”。输出一组矩形框，每个框带类别和置信度，框里仍混着背景。</p>
+              <p class="task-eg"><b data-i18n="concepts.egLabel">例子</b><span data-i18n="concepts.c2Eg">“左上方一只猫（91%），右下方一辆车（78%）”</span></p>
+              <span class="task-out" data-i18n="concepts.c2Out">输出：N 个框</span>
+            </article>
+            <article class="task-card">
+              <div class="task-icon tk-sem" aria-hidden="true">
+                <svg viewBox="0 0 48 48" fill="none"><rect x="6" y="9" width="36" height="30" rx="8" stroke="currentColor" stroke-width="2.2" /><path d="M11 29c2-7 6-11 11-11 4 0 6 2 8 5 1.6 2.4 3.4 3.6 6 4.4V33H12c-.6-1.2-1-2.6-1-4Z" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="2" stroke-linejoin="round" /><rect x="22" y="20" width="14" height="11" rx="3" fill="currentColor" fill-opacity=".34" stroke="currentColor" stroke-width="2" /></svg>
+              </div>
+              <span class="task-tag" data-i18n="concepts.c3Tag">语义分割 · Semantic</span>
+              <h3 data-i18n="concepts.c3Title">每个像素，一个类别</h3>
+              <p data-i18n="concepts.c3Text">回答“每个像素属于哪一类”。同类的所有个体涂成同一种颜色：画面里三只猫，也只算一片“猫”。</p>
+              <p class="task-eg"><b data-i18n="concepts.egLabel">例子</b><span data-i18n="concepts.c3Eg">“这些像素是猫，那些像素是狗”</span></p>
+              <span class="task-out" data-i18n="concepts.c3Out">输出：1 张逐像素类别图</span>
+            </article>
+            <article class="task-card is-featured">
+              <div class="task-icon tk-seg" aria-hidden="true">
+                <svg viewBox="0 0 48 48" fill="none"><rect x="6" y="9" width="36" height="30" rx="8" stroke="currentColor" stroke-width="2.2" /><path d="M11 29c2-7 6-11 10-11 3 0 4.6 1.6 6 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="2.6 3.2" /><path d="M29 23c1.8-2.6 4-4 7-3.6 3.4.4 6 2.4 7 5.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /><circle cx="20" cy="18" r="2.4" fill="currentColor" /><circle cx="36" cy="27" r="2.4" fill="currentColor" /></svg>
+              </div>
+              <span class="task-tag" data-i18n="concepts.c4Tag">实例分割 · Instance</span>
+              <h3 data-i18n="concepts.c4Title">每个物体，一张遮罩</h3>
+              <p data-i18n="concepts.c4Text">既回答是什么，也回答“每个像素属于哪个个体”。三只猫会有三张遮罩、三种颜色，同类也要分开数。</p>
+              <p class="task-eg"><b data-i18n="concepts.egLabel">例子</b><span data-i18n="concepts.c4Eg">“1 号猫、2 号猫、3 号猫，各有各的轮廓”</span></p>
+              <span class="task-out" data-i18n="concepts.c4Out">输出：N 张掩码</span>
+            </article>
+          </div>
+
+          <div class="formula reveal">
+            <p class="formula-title" data-i18n="concepts.formulaTitle">实例分割 = 找实例 + 画遮罩</p>
+            <div class="formula-row">
+              <span class="f-chip f-loc"><b data-i18n="concepts.f1B">找实例</b><small data-i18n="concepts.f1S">Detection · 框 + 类别 + 置信度</small></span>
+              <i>+</i>
+              <span class="f-chip f-cls"><b data-i18n="concepts.f2B">画遮罩</b><small data-i18n="concepts.f2S">Mask · 32 系数 × 32 原型</small></span>
+              <i>=</i>
+              <span class="f-chip f-conf"><b data-i18n="concepts.f3B">逐像素归属</b><small data-i18n="concepts.f3S">Instance Mask · 谁是谁的轮廓</small></span>
+            </div>
+          </div>
+
+          <div class="fact-grid reveal">
+            <div class="fact-card">
+              <span class="fact-k">116 = 4 + 80 + 32</span>
+              <h4 data-i18n="concepts.fact1Label">每个候选框的输出</h4>
+              <p data-i18n="concepts.fact1Text">4 个框坐标、80 个类别分数，再加 32 个掩码系数。检测只需要前 84 个数字，分割多出来的就是这 32 个系数。</p>
+            </div>
+            <div class="fact-card">
+              <span class="fact-k">32 × 160 × 160</span>
+              <h4 data-i18n="concepts.fact2Label">原型掩码 prototype</h4>
+              <p data-i18n="concepts.fact2Text">整张图只算一次的一组“形状模板”，32 张共享给所有实例。某个实例需要什么形状，就用系数去“拼”。</p>
+            </div>
+            <div class="fact-card">
+              <span class="fact-k">160 = 640 ÷ 4</span>
+              <h4 data-i18n="concepts.fact3Label">掩码分辨率</h4>
+              <p data-i18n="concepts.fact3Text">原型掩码比输入小 4 倍：160×160 就是 25,600 个像素。先在小底板上算轮廓再放大，省内存也省计算。</p>
+            </div>
+            <div class="fact-card">
+              <span class="fact-k">0.50</span>
+              <h4 data-i18n="concepts.fact4Label">掩码阈值</h4>
+              <p data-i18n="concepts.fact4Text">像素得分过 sigmoid 后落在 0 到 1 之间，超过阈值才涂色。阈值调高，遮罩会变瘦、边缘更保守。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────── 03 掩码解剖台 ───────────── -->
+      <section class="section section-dark" id="anatomy" aria-labelledby="anatomyTitle">
+        <div class="container">
+          <header class="section-head reveal">
+            <div class="section-kicker"><span class="num">03</span><span class="line"></span><span data-i18n="anatomy.kicker">掩码解剖台 · MASK ANATOMY</span></div>
+            <h2 id="anatomyTitle" data-i18n-html="anatomy.titleHtml">一张遮罩，<br class="br-wide" />是 32 张原型“调”出来的</h2>
+            <p class="section-lead" data-i18n-html="anatomy.leadHtml">
+              模型不会为每个实例单独画一张图。它只输出 <strong>32 张共享原型</strong> 和每个实例的 <strong>32 个系数</strong>：把系数当成配方，对原型加权求和、过一遍 sigmoid，轮廓就出现了。下面用当前图片的真实数据拆给你看。
+            </p>
+          </header>
+
+          <div class="anatomy-lab reveal">
+            <!-- 32 张原型 -->
+            <div class="anat-card anat-proto-card">
+              <div class="anat-card-head">
+                <span class="lab-num">1</span>
+                <div>
+                  <h3 data-i18n="anatomy.protoHead">32 张原型掩码</h3>
+                  <p data-i18n="anatomy.protoHint">整张图共用的一组“形状模板”，分辨率只有 160×160。亮点代表这张原型在这个位置“投赞成票”。</p>
+                </div>
+              </div>
+              <div class="proto-grid" id="protoGrid" aria-hidden="true"></div>
+              <p class="anat-foot" data-i18n="anatomy.protoFoot">带框的原型被当前实例的系数用上了（|系数| 排前 k 名）。</p>
+            </div>
+
+            <!-- 系数与重建 -->
+            <div class="anat-card anat-mix-card">
+              <div class="anat-card-head">
+                <span class="lab-num">2</span>
+                <div>
+                  <h3 data-i18n="anatomy.coefHead">选中实例的 32 个系数</h3>
+                  <p data-i18n="anatomy.coefHint">每个实例在 NMS 之后都带着 32 个系数：正数让原型“显形”，负数把它“压下去”。</p>
+                </div>
+              </div>
+
+              <div class="anat-target-row">
+                <span class="anat-target" id="anatTarget">—</span>
+                <span class="anat-follow" data-i18n="anatomy.follow">在 01 控制台点选任意实例，这里会跟着切换</span>
+              </div>
+
+              <div class="coef-chart" id="coefChart" aria-hidden="true"></div>
+
+              <div class="anat-controls">
+                <div class="control-row">
+                  <label for="kSlider"><span data-i18n="anatomy.kLabel">只用 |系数| 最大的前 k 张原型</span><output id="kValue">32</output></label>
+                  <input type="range" id="kSlider" min="1" max="32" step="1" value="32" />
+                  <p class="control-hint" data-i18n="anatomy.kHint">把 k 从 32 往下拉：轮廓会先几乎不变，直到关键的那几张原型被拿掉才突然塌掉。</p>
+                </div>
+                <div class="control-row">
+                  <label for="mSlider"><span data-i18n="anatomy.mLabel">掩码阈值（只影响本实验台）</span><output id="mValue">0.50</output></label>
+                  <input type="range" id="mSlider" min="0.1" max="0.9" step="0.05" value="0.5" />
+                  <p class="control-hint" data-i18n="anatomy.mHint">阈值越高，轮廓越瘦；两张图都用同一个阈值，方便公平比较。</p>
+                </div>
+              </div>
+
+              <div class="recon-grid">
+                <figure class="recon-box">
+                  <div class="recon-canvas-wrap"><canvas id="reconTruth" width="160" height="160" aria-hidden="true"></canvas></div>
+                  <figcaption><b data-i18n="anatomy.truthLabel">32 张全用（标准答案）</b><span id="truthArea" class="mono">—</span></figcaption>
+                </figure>
+                <figure class="recon-box is-active">
+                  <div class="recon-canvas-wrap"><canvas id="reconRecon" width="160" height="160" aria-hidden="true"></canvas></div>
+                  <figcaption><b id="reconLabel" data-i18n="anatomy.reconLabel">只用前 k 张（重建）</b><span id="reconArea" class="mono">—</span></figcaption>
+                </figure>
+              </div>
+
+              <div class="anat-readout">
+                <div class="anat-readout-item">
+                  <span data-i18n="anatomy.iouLabel">重建掩码 IoU</span>
+                  <strong id="reconIou">—</strong>
+                </div>
+                <div class="anat-readout-item">
+                  <span data-i18n="anatomy.areaLabel">重建面积占比</span>
+                  <strong id="reconAreaPct">—</strong>
+                </div>
+                <div class="anat-readout-item">
+                  <span data-i18n="anatomy.pxLabel">目标像素数</span>
+                  <strong id="truthPixels">—</strong>
+                </div>
+              </div>
+
+              <div class="anat-formula" aria-hidden="true">
+                <span>mask</span><span class="af-op">=</span><span>sigmoid(</span><span class="af-hi">Σ c<sub>i</sub> · P<sub>i</sub></span><span>)</span><span class="af-op">&gt;</span><span class="af-thr">0.50</span>
+              </div>
+              <p class="anat-note" id="anatNote" data-i18n-html="anatomy.noteHtml">
+                求和范围从 32 张原型的全部，缩小到“只用前 k 张”时，IoU 会告诉你丢了多少细节——这就是 32 维系数“够不够用”的直接答案。
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────── 04 语义 vs 实例 ───────────── -->
+      <section class="section section-alt" id="compare" aria-labelledby="compareTitle">
+        <div class="container">
+          <header class="section-head reveal">
+            <div class="section-kicker"><span class="num">04</span><span class="line"></span><span data-i18n="compare.kicker">语义 vs 实例 · SEMANTIC VS INSTANCE</span></div>
+            <h2 id="compareTitle" data-i18n-html="compare.titleHtml">同类的两只猫，<br class="br-wide" />要不要分开数？</h2>
+            <p class="section-lead" data-i18n-html="compare.leadHtml">
+              语义分割和实例分割都会给像素上色，但对“同类个体”的态度完全相反。点一下切换，看同一幅画面在三种任务下分别会变成什么。
+            </p>
+          </header>
+
+          <div class="compare-lab reveal">
+            <div class="cmp-stage">
+              <div class="cmp-canvas-wrap">
+                <div class="cmp-scene" id="cmpScene" data-mode="instance" role="img" aria-label="三只猫和两只狗的场景示意" data-i18n-attr="aria-label:compare.sceneAria">
+                  <svg viewBox="0 0 520 340" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <rect class="cmp-sky" x="0" y="0" width="520" height="340" />
+                    <path class="cmp-ground" d="M0 248c70-18 140-8 210-14 80-6 150-24 310-10v116H0Z" />
+                    <g class="cmp-legend-marks">
+                      <circle cx="38" cy="34" r="4" />
+                      <text x="50" y="38">SCENE · 3 cats · 2 dogs</text>
+                    </g>
+                    <!-- 三只猫 -->
+                    <g class="cmp-obj" data-cls="cat" data-id="1" data-score=".92" style="--ic:#FF5B2E" transform="translate(96,206)">
+                      <rect class="cmp-box" x="-74" y="-66" width="132" height="108" rx="10" />
+                      <path class="cmp-fill" d="M-52 22c-6-24 2-42 20-48 4-16 16-26 30-26 13 0 24 7 30 20 16 4 26 18 26 36 0 14-8 24-22 28-22 6-64 6-84-10Z" />
+                      <path class="cmp-ear" d="M-22-48-30-68-8-58Z M14-52 12-72 32-60Z" />
+                      <text class="cmp-label" x="-8" y="16" text-anchor="middle">猫</text>
+                    </g>
+                    <g class="cmp-obj" data-cls="cat" data-id="2" data-score=".88" style="--ic:#2E63E7" transform="translate(232,158) scale(.82)">
+                      <rect class="cmp-box" x="-74" y="-66" width="132" height="108" rx="10" />
+                      <path class="cmp-fill" d="M-52 22c-6-24 2-42 20-48 4-16 16-26 30-26 13 0 24 7 30 20 16 4 26 18 26 36 0 14-8 24-22 28-22 6-64 6-84-10Z" />
+                      <path class="cmp-ear" d="M-22-48-30-68-8-58Z M14-52 12-72 32-60Z" />
+                      <text class="cmp-label" x="-8" y="16" text-anchor="middle">猫</text>
+                    </g>
+                    <g class="cmp-obj" data-cls="cat" data-id="3" data-score=".81" style="--ic:#B65CE8" transform="translate(330,226) scale(.74)">
+                      <rect class="cmp-box" x="-74" y="-66" width="132" height="108" rx="10" />
+                      <path class="cmp-fill" d="M-52 22c-6-24 2-42 20-48 4-16 16-26 30-26 13 0 24 7 30 20 16 4 26 18 26 36 0 14-8 24-22 28-22 6-64 6-84-10Z" />
+                      <path class="cmp-ear" d="M-22-48-30-68-8-58Z M14-52 12-72 32-60Z" />
+                      <text class="cmp-label" x="-8" y="16" text-anchor="middle">猫</text>
+                    </g>
+                    <!-- 两只狗 -->
+                    <g class="cmp-obj" data-cls="dog" data-id="4" data-score=".9" style="--ic:#0C8F7B" transform="translate(432,196) scale(.95)">
+                      <rect class="cmp-box" x="-74" y="-66" width="132" height="108" rx="10" />
+                      <path class="cmp-fill" d="M-54 24c-8-26 2-46 22-52 2-14 14-24 28-24 16 0 28 9 32 24 18 6 26 22 22 40-4 18-20 26-44 26-24 0-50-2-60-14Z" />
+                      <path class="cmp-ear" d="M-30-50c-8 2-14 10-12 20 1 6 6 8 10 4 4-5 6-14 8-20-2-2-4-4-6-4Z M44-50c8 2 14 10 12 20-1 6-6 8-10 4-4-5-6-14-8-20 2-2 4-4 6-4Z" />
+                      <text class="cmp-label" x="-2" y="16" text-anchor="middle">狗</text>
+                    </g>
+                    <g class="cmp-obj" data-cls="dog" data-id="5" data-score=".77" style="--ic:#D98A0B" transform="translate(152,278) scale(.64)">
+                      <rect class="cmp-box" x="-74" y="-66" width="132" height="108" rx="10" />
+                      <path class="cmp-fill" d="M-54 24c-8-26 2-46 22-52 2-14 14-24 28-24 16 0 28 9 32 24 18 6 26 22 22 40-4 18-20 26-44 26-24 0-50-2-60-14Z" />
+                      <path class="cmp-ear" d="M-30-50c-8 2-14 10-12 20 1 6 6 8 10 4 4-5 6-14 8-20-2-2-4-4-6-4Z M44-50c8 2 14 10 12 20-1 6-6 8-10 4-4-5-6-14-8-20 2-2 4-4 6-4Z" />
+                      <text class="cmp-label" x="-2" y="16" text-anchor="middle">狗</text>
+                    </g>
+                  </svg>
+                </div>
+              </div>
+              <div class="cmp-controls">
+                <div class="seg-control seg-dark" id="cmpTabs" role="group" aria-label="切换任务类型" data-i18n-attr="aria-label:compare.tabsAria">
+                  <button type="button" class="seg-btn" data-mode="box" aria-pressed="false" data-i18n="compare.tabBox">检测框</button>
+                  <button type="button" class="seg-btn" data-mode="semantic" aria-pressed="false" data-i18n="compare.tabSemantic">语义分割</button>
+                  <button type="button" class="seg-btn is-active" data-mode="instance" aria-pressed="true" data-i18n="compare.tabInstance">实例分割</button>
+                </div>
+                <p class="cmp-desc" id="cmpDesc"></p>
+                <div class="cmp-legend" id="cmpLegend"></div>
+              </div>
+            </div>
+
+            <div class="cmp-side">
+              <article class="fact-card">
+                <span class="fact-k">Semantic</span>
+                <h4 data-i18n="compare.side1Label">语义分割：只认类别</h4>
+                <p data-i18n="compare.side1Text">给每个像素一个类别编号，同类的个体之间不做区分。适合“这画面有多少路面、天空、植被”，不适合数人数。</p>
+              </article>
+              <article class="fact-card">
+                <span class="fact-k">Instance</span>
+                <h4 data-i18n="compare.side2Label">实例分割：还要区分个体</h4>
+                <p data-i18n="compare.side2Text">在语义分割的基础上，把同类的不同个体分开编号。输出是 N 张遮罩，每个实例一张；本页模型（YOLOv8n-seg）走的就是这条路。</p>
+              </article>
+              <article class="fact-card">
+                <span class="fact-k">Panoptic</span>
+                <h4 data-i18n="compare.side3Label">全景分割：两者都要</h4>
+                <p data-i18n="compare.side3Text">“不能数的”背景（天空、路面）按类别分，“能数的”物体（人、猫、车）按实例分，一张图里同时给出语义与实例的结果。</p>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────── 05 小测 ───────────── -->
+      <section class="section" id="quiz" aria-labelledby="quizTitle">
+        <div class="container">
+          <header class="section-head reveal">
+            <div class="section-kicker"><span class="num">05</span><span class="line"></span><span data-i18n="quiz.kicker">小测 · QUIZ</span></div>
+            <h2 id="quizTitle" data-i18n-html="quiz.titleHtml">五个问题，<br class="br-wide" />检查一下你真的懂了吗？</h2>
+            <p class="section-lead" data-i18n-html="quiz.leadHtml">点选答案立刻给出解释，答完自动统计得分。答错也没关系——回到上面的实验室再玩一遍。</p>
+          </header>
+
+          <div class="quiz-bar reveal">
+            <div class="quiz-score">
+              <span><b id="quizAnswered">0</b> / 5 <small data-i18n="quiz.answered">已答</small></span>
+              <span><b id="quizCorrect">0</b> <small data-i18n="quiz.correct">答对</small></span>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="quizReset" data-i18n="quiz.reset">重新作答</button>
+          </div>
+
+          <div class="quiz-grid" id="quizGrid"></div>
+
+          <div class="quiz-result" id="quizResult" hidden>
+            <span class="qr-score"><b id="quizResultScore">0</b><small>/ 5</small></span>
+            <div>
+              <strong id="quizResultTitle"></strong>
+              <p id="quizResultText"></p>
+            </div>
+            <button type="button" class="btn btn-orange btn-sm" id="quizAgainBtn" data-i18n="quiz.again">再测一次</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ───────────── 06 术语表 ───────────── -->
+      <section class="section section-alt" id="glossary" aria-labelledby="glossaryTitle">
+        <div class="container">
+          <header class="section-head reveal">
+            <div class="section-kicker"><span class="num">06</span><span class="line"></span><span data-i18n="glossary.kicker">术语表 · GLOSSARY</span></div>
+            <h2 id="glossaryTitle" data-i18n-html="glossary.titleHtml">看懂这几个词，<br class="br-wide" />就看得懂分割论文和文档了</h2>
+            <p class="section-lead" data-i18n-html="glossary.leadHtml">点开任意一条，看它的大白话解释。</p>
+          </header>
+
+          <div class="glossary reveal">
+            <details class="term">
+              <summary><span>01</span><b data-i18n="glossary.t1">实例分割 · Instance Segmentation</b><i aria-hidden="true"></i></summary>
+              <p data-i18n="glossary.b1">既给每个物体画框和类别，也给每个物体一张像素级遮罩；同类的不同个体会被分开（三只猫 = 三张遮罩）。</p>
+            </details>
+            <details class="term">
+              <summary><span>02</span><b data-i18n="glossary.t2">语义分割 · Semantic Segmentation</b><i aria-hidden="true"></i></summary>
+              <p data-i18n="glossary.b2">给每个像素一个类别编号，同类个体合并在一起（三只猫 = 一片猫色）。不数个数，只认类别。</p>
+            </details>
+            <details class="term">
+              <summary><span>03</span><b data-i18n="glossary.t3">遮罩 · Mask</b><i aria-hidden="true"></i></summary>
+              <p data-i18n="glossary.b3">和图片对齐的一张“涂色卡”：值为 1 的像素属于这个物体，其余为 0。把它的颜色叠回原图，就是页面上看到的轮廓。</p>
+            </details>
+            <details class="term">
+              <summary><span>04</span><b data-i18n="glossary.t4">原型掩码 · Prototype</b><i aria-hidden="true"></i></summary>
+              <p data-i18n="glossary.b4">整张图共享的 32 张 160×160 灰度图，像一组“形状模板”。它们是复用最经济的手段：所有实例的轮廓都从这 32 张里拼出来。</p>
+            </details>
+            <details class="term">
+              <summary><span>05</span><b data-i18n="glossary.t5">掩码系数 · Mask Coefficient</b><i aria-hidden="true"></i></summary>
+              <p data-i18n="glossary.b5">每个实例自带的 32 个数字，和 32 张原型一一对应。正数让对应原型“显形”，负数把它压下去，合起来决定这个实例的形状。</p>
+            </details>
+            <details class="term">
+              <summary><span>06</span><b data-i18n="glossary.t6">Sigmoid · 把分数压到 0–1</b><i aria-hidden="true"></i></summary>
+              <p data-i18n="glossary.b6">函数 1 / (1 + e⁻ˣ)：把任意实数映射到 0 到 1 之间。掩码的每个像素先算出加权和，再经过它变成“属于这个物体的概率”。</p>
+            </details>
+            <details class="term">
+              <summary><span>07</span><b data-i18n="glossary.t7">掩码 IoU · Mask IoU</b><i aria-hidden="true"></i></summary>
+              <p data-i18n="glossary.b7">两张遮罩的交集像素数 ÷ 并集像素数，取值 0 到 1。本页的解剖台用它衡量“只用前 k 张原型重建的遮罩”离“32 张全用”差多少。</p>
+            </details>
+            <details class="term">
+              <summary><span>08</span><b data-i18n="glossary.t8">全景分割 · Panoptic Segmentation</b><i aria-hidden="true"></i></summary>
+              <p data-i18n="glossary.b8">把背景类的语义分割（天空、路面、草地）和前景类的实例分割（人、车、猫）合在一张图里输出，每个像素既有类别标签也有实例 id。</p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-inner">
+        <div class="footer-brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <rect x="3" y="3" width="34" height="34" rx="10" fill="#FFF9EF" fill-opacity="0.12" />
+              <path d="M9.5 22.5c0-6.2 4.8-10.6 10-10.6 3.2 0 5.2 1.4 6.6 3.4 1.6-.8 2.8-1.2 4.2-.6 3.2 1.4 3.8 5.2 2.6 8.6-1.4 4-4.8 6.2-8.8 6.8-5.2.8-9.8 0-12.4-2.6-1.4-1.4-2.2-2.8-2.2-5z" fill="#FF5B2E" />
+              <circle cx="28.5" cy="13.5" r="2.6" fill="#F4C55B" />
+            </svg>
+          </span>
+          <div>
+            <strong data-i18n="footer.brand">像素实验室 · SEG-LAB</strong>
+            <p data-i18n="footer.note">教学演示，不追求最高精度：遮罩毛边、漏检、误检，也如实展示——这本身就是关于模型局限性的教材。</p>
+          </div>
+        </div>
+        <div class="footer-meta">
+          <p data-i18n="footer.model">模型：YOLOv8n-seg（Ultralytics，AGPL-3.0）· ONNX Runtime Web 浏览器本地推理</p>
+          <p data-i18n="footer.credits">示例照片来自 COCO 验证集，仅作教学演示；字体：得意黑、思源黑体、Space Grotesk、Instrument Serif。</p>
+          <p><a href="https://github.com/yfeiwu/seg-lab" target="_blank" rel="noopener">GitHub · yfeiwu/seg-lab</a></p>
+        </div>
+      </div>
+    </footer>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

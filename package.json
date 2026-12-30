@@ -1,0 +1,20 @@
+{
+  "name": "seg-lab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "像素实验室：面向初学者的实例分割互动演示网站（YOLOv8n-seg + ONNX Runtime Web，纯浏览器本地推理）",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node scripts/copy-public.mjs",
+    "preview": "vite preview --host 127.0.0.1 --port 4175",
+    "qa": "node scripts/qa.mjs"
+  },
+  "dependencies": {
+    "onnxruntime-web": "^1.31.1",
+    "vite": "^8.4.5"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}
