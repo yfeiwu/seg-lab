@@ -22,6 +22,28 @@
     <a class="skip-link" href="#demo" data-i18n="nav.skip">跳到分割演示</a>
 
     <!-- ───────────── 顶部导航 ───────────── -->
+    <!-- ───────────── AI 视觉三站 · 跨站导航 ───────────── -->
+    <nav class="lab-series" aria-label="AI 视觉三站" data-i18n-attr="aria-label:labs.seriesAria">
+      <div class="container lab-series-inner">
+        <span class="lab-series-title"><i aria-hidden="true"></i><span data-i18n="labs.series">AI 视觉三站</span></span>
+        <div class="lab-series-links">
+          <a class="lab-series-link" href="https://yfeiwu.github.io/img-cls-lab/" data-lab="cls">
+            <b>01</b>
+            <span class="ls-text"><span data-i18n="labs.clsShort">分类</span><small data-i18n="labs.clsNext">它是什么</small></span>
+          </a>
+          <a class="lab-series-link" href="https://yfeiwu.github.io/obj-det-lab/" data-lab="det">
+            <b>02</b>
+            <span class="ls-text"><span data-i18n="labs.detShort">检测</span><small data-i18n="labs.detNext">它在哪里</small></span>
+          </a>
+          <a class="lab-series-link is-current" href="https://yfeiwu.github.io/seg-lab/" data-lab="seg" aria-current="page">
+            <b>03</b>
+            <span class="ls-text"><span data-i18n="labs.segShort">分割</span><small data-i18n="labs.segNext">精确到像素</small></span>
+          </a>
+        </div>
+        <span class="lab-series-hint" data-i18n="labs.hint">同一张图，三站接力</span>
+      </div>
+    </nav>
+
     <header class="site-header" id="siteHeader">
       <div class="container header-inner">
         <a class="brand" href="#top" aria-label="像素实验室 首页" data-i18n-attr="aria-label:nav.brandAria">
@@ -199,6 +221,13 @@
             </p>
           </header>
 
+          <!-- 跨站带入提示：这张图来自另一个实验室 -->
+          <div class="lab-arrive" id="labArrive" hidden>
+            <span class="la-mark" aria-hidden="true">⇄</span>
+            <p><span data-i18n="labs.arriveFrom">这张图片来自</span> <strong id="labArriveFrom">—</strong><span data-i18n="labs.arriveTail">，下面已用本模型重新处理。</span></p>
+            <button class="la-reset" id="labArriveReset" type="button" data-i18n="labs.arriveReset">换回默认示例</button>
+          </div>
+
           <div class="console reveal" id="console">
             <!-- 控制台顶栏 -->
             <div class="console-top">
@@ -312,6 +341,23 @@
                   <ol class="det-list" id="instList"></ol>
                   <p class="det-empty" id="instEmpty" hidden>这个阈值下没有检测到物体，试着把置信度阈值调低一点。</p>
                   <div class="sel-info" id="selInfo" hidden></div>
+
+                  <!-- 同一张图，换个实验室接着看（地址由 labs.js 带上当前图片） -->
+                  <div class="lab-next" id="labNext" hidden>
+                    <span class="lab-next-label" data-i18n="labs.next">同一张图，换个实验室接着看</span>
+                    <div class="lab-next-links">
+                      <a class="lab-next-link" data-lab-link="cls" href="https://yfeiwu.github.io/img-cls-lab/#demo">
+                        <i>01</i>
+                        <span><b data-i18n="labs.clsShort">分类</b><small data-i18n="labs.clsNext">它是什么</small></span>
+                        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      </a>
+                      <a class="lab-next-link" data-lab-link="det" href="https://yfeiwu.github.io/obj-det-lab/#demo">
+                        <i>02</i>
+                        <span><b data-i18n="labs.detShort">检测</b><small data-i18n="labs.detNext">它在哪里</small></span>
+                        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3.5 8h9M8.5 4l4 4-4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                      </a>
+                    </div>
+                  </div>
                 </div>
 
                 <!-- 错误态 -->

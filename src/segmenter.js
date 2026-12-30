@@ -2,6 +2,7 @@ import * as ort from 'onnxruntime-web/wasm';
 import { COCO_CLASSES } from './data/coco-classes.js';
 import { $, $$, clamp, formatPct, toast, loadImage, wait, readFileAsDataURL, fitCanvas } from './utils.js';
 import { t, getLang } from './i18n.js';
+import { initLabs, takeArrival, fetchArrivalImage, makeShareDataUrl, labLabel, clearArrivalUrl } from './labs.js';
 
 /* --------------------------------------------------------------------------
  * 常量
@@ -71,6 +72,8 @@ const state = {
   image: null,
   tagKind: 'sample',
   tagSample: SAMPLES[0],
+  bridgeFrom: null, // 跨站带入的来源实验室 id
+  share: null, // 当前图片如何传给另外两站：{kind:'url',url} | {kind:'data',dataUrl} | null
   variant: 'normal',
   letterbox: { scale: 1, padX: 0, padY: 0, drawW: INPUT, drawH: INPUT },
   timing: { pre: 0, infer: 0 },
@@ -95,6 +98,8 @@ const state = {
 
   subscribers: [],
 };
+
+let labsCtl = null; // 跨站联动控制器，在 initSegmenter() 里赋值
 
 /* --------------------------------------------------------------------------
  * 模型状态与错误
@@ -678,6 +683,7 @@ function stageTagText() {
     const name = t(state.tagSample.nameKey);
     return t('dyn.sampleTag', { name });
   }
+  if (state.tagKind === 'bridge') return t('dyn.bridgeTag', { from: labLabel(state.bridgeFrom) });
   return t('dyn.uploadTag');
 }
 
@@ -686,7 +692,8 @@ function inputMetaText() {
   if (!img) return '';
   const w = img.naturalWidth || img.width;
   const h = img.naturalHeight || img.height;
-  return t(state.tagKind === 'sample' ? 'dyn.sampleMeta' : 'dyn.uploadMeta', { w, h });
+  const key = state.tagKind === 'sample' ? 'dyn.sampleMeta' : state.tagKind === 'bridge' ? 'dyn.bridgeMeta' : 'dyn.uploadMeta';
+  return t(key, { w, h });
 }
 
 function selInfoHTML(i) {
@@ -842,6 +849,8 @@ function applyImage(img, meta) {
   state.image = img;
   state.tagKind = meta.kind;
   if (meta.sample) state.tagSample = meta.sample;
+  state.bridgeFrom = meta.from || null;
+  state.share = meta.share || null;
   state.variant = 'normal';
   state.selected = -1;
   state.detections = [];
@@ -870,12 +879,20 @@ function applyImage(img, meta) {
   renderStage();
   renderNative();
   notifySubscribers();
+  if (labsCtl) {
+    if (meta.kind !== 'bridge') labsCtl.hideArrival();
+    labsCtl.refresh();
+  }
 }
 
 async function loadSample(sample) {
   try {
     const img = await loadImage(sample.file);
-    applyImage(img, { kind: 'sample', sample });
+    applyImage(img, {
+      kind: 'sample',
+      sample,
+      share: { kind: 'url', url: new URL(sample.file, location.href).href },
+    });
     renderNativeMaskReset();
     await runInference();
   } catch (err) {
@@ -905,7 +922,8 @@ async function handleFile(file) {
   try {
     const url = await readFileAsDataURL(file);
     const img = await loadImage(url);
-    applyImage(img, { kind: 'upload' });
+    const shared = makeShareDataUrl(img, img.naturalWidth, img.naturalHeight);
+    applyImage(img, { kind: 'upload', share: shared ? { kind: 'data', dataUrl: shared } : null });
     renderNativeMaskReset();
     await runInference();
   } catch (err) {
@@ -914,10 +932,31 @@ async function handleFile(file) {
   }
 }
 
+/* ---------- 跨站接力：加载从另外两个实验室带过来的同一张图片 ---------- */
+async function loadArrival(arrival) {
+  try {
+    const img = await fetchArrivalImage(arrival);
+    const share =
+      arrival.kind === 'url' ? { kind: 'url', url: arrival.url } : { kind: 'data', dataUrl: arrival.url };
+    applyImage(img, { kind: 'bridge', from: arrival.from, share });
+    renderNativeMaskReset();
+    return true;
+  } catch (err) {
+    console.warn('[seg-lab] shared image failed:', err);
+    return false;
+  }
+}
+
 /* --------------------------------------------------------------------------
  * 初始化
  * -------------------------------------------------------------------------- */
 export function initSegmenter() {
+  // 跨站联动：顶部系列条、结果区「同图接力」与到达横幅
+  labsCtl = initLabs({
+    getShare: () => state.share,
+    getDefault: () => loadSample(SAMPLES[0]),
+  });
+
   // 工作画布与缓冲
   state.work = document.createElement('canvas');
   state.work.width = INPUT;
@@ -1140,6 +1179,7 @@ export function initSegmenter() {
   /* ---------- 语言切换：重绘所有动态文本 ---------- */
   window.addEventListener('seg-lab:lang', () => {
     setModelBadge(state.ready ? 'ready' : 'loading');
+    if (labsCtl) labsCtl.refresh();
     SAMPLES.forEach((sample) => {
       const span = strip.querySelector(`[data-sample="${sample.id}"] span`);
       if (span) span.textContent = t(sample.nameKey);
@@ -1168,11 +1208,26 @@ export function initSegmenter() {
   $('#confValue').textContent = DEFAULT_CONF.toFixed(2);
 
   (async () => {
-    try {
-      const img = await loadImage(SAMPLES[0].file);
-      applyImage(img, { kind: 'sample', sample: SAMPLES[0] });
-    } catch (err) {
-      console.warn('[seg-lab] default sample failed', err);
+    const arrival = takeArrival();
+    let arrived = false;
+    if (arrival) arrived = await loadArrival(arrival);
+    if (arrived) {
+      labsCtl.arriveFrom(arrival.from);
+    } else {
+      if (arrival) {
+        toast(t('labs.loadFail'));
+        clearArrivalUrl();
+      }
+      try {
+        const img = await loadImage(SAMPLES[0].file);
+        applyImage(img, {
+          kind: 'sample',
+          sample: SAMPLES[0],
+          share: { kind: 'url', url: new URL(SAMPLES[0].file, location.href).href },
+        });
+      } catch (err) {
+        console.warn('[seg-lab] default sample failed', err);
+      }
     }
     try {
       await loadModel();
