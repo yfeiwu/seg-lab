@@ -239,6 +239,20 @@
               </div>
             </div>
 
+            <!-- 模型选择器：同一个分割任务，不同架构的模型 -->
+            <div class="model-bar" id="modelBar">
+              <div class="model-bar-head">
+                <span class="model-bar-label" data-i18n="model.label">模型</span>
+                <span class="model-bar-note" data-i18n="model.barNote">切换模型会重新加载权重，并在同一张图上重跑推理</span>
+              </div>
+              <div class="model-chips" id="modelChips" role="radiogroup" aria-label="选择模型" data-i18n-attr="aria-label:model.aria"></div>
+              <div class="model-info">
+                <span class="model-tag" id="modelTag"></span>
+                <p class="model-desc" id="modelDesc"></p>
+                <p class="model-specs" id="modelSpecs"></p>
+              </div>
+            </div>
+
             <div class="console-grid">
               <!-- 输入区 -->
               <div class="input-pane">
@@ -263,9 +277,9 @@
 
                 <div class="stage-under">
                   <div class="letterbox-card">
-                    <div class="seen-head"><span data-i18n="demo.seenLabel">模型生成的掩码</span><span class="mono">160 × 160</span></div>
+                    <div class="seen-head"><span id="nativeTitle">模型生成的掩码</span><span class="mono" id="letterboxSize">160 × 160</span></div>
                     <div class="letterbox-wrap"><canvas id="nativeMask" width="160" height="160" aria-hidden="true"></canvas></div>
-                    <p class="letterbox-note" data-i18n="demo.seenNote">掩码原生分辨率 160×160，贴回原图时放大 4 倍以上</p>
+                    <p class="letterbox-note" id="seenNote">掩码原生分辨率 160×160，贴回原图时放大 4 倍以上</p>
                   </div>
                   <div class="input-actions">
                     <button class="btn btn-orange" id="uploadBtn" type="button">
@@ -276,7 +290,7 @@
                       <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="3.2" y="7" width="9.6" height="6.6" rx="1.8" stroke="currentColor" stroke-width="1.4" /><path d="M5.4 7V5.2a2.6 2.6 0 0 1 5.2 0V7" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" /></svg>
                       <span data-i18n="demo.privacy">图片只在当前浏览器中处理，不会上传到任何服务器</span>
                     </p>
-                    <p class="click-hint" data-i18n="demo.clickHint">提示：点画面上的遮罩，或在右侧列表里点一行，可以单独看这个实例的轮廓与掩码来源。</p>
+                    <p class="click-hint" id="clickHint">提示：点画面上的遮罩，或在右侧列表里点一行，可以单独看这个实例的轮廓与掩码来源。</p>
                   </div>
                 </div>
                 <input type="file" id="fileInput" accept="image/*" hidden />
@@ -294,20 +308,20 @@
                 <!-- 加载态 -->
                 <div class="result-state state-loading" id="resultLoading">
                   <div class="loading-orb" aria-hidden="true"><i></i><i></i><i></i></div>
-                  <strong data-i18n="demo.loadingTitle">正在加载 YOLOv8n-seg 模型…</strong>
-                  <p data-i18n="demo.loadingSub">首次打开需要读取约 13 MB 的本地模型文件并编译运行环境，通常只需几秒。</p>
+                  <strong id="loadingTitleText">正在加载模型…</strong>
+                  <p id="loadingSubText">正在读取本地模型文件并编译运行环境，通常只需几秒。</p>
                   <div class="skeleton-lines" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
                 </div>
 
                 <!-- 结果态 -->
                 <div class="result-state state-live" id="resultLive" hidden>
                   <div class="stat-row">
-                    <div class="stat-box"><span data-i18n="demo.statRaw">候选框</span><strong id="statRaw">8400</strong></div>
-                    <div class="stat-box"><span id="statFilterLabel" data-i18n="demo.statFilter">过阈值</span><strong id="statFiltered">0</strong></div>
-                    <div class="stat-box is-accent"><span id="statKeepLabel" data-i18n="demo.statKeep">NMS 后</span><strong id="statKept">0</strong></div>
+                    <div class="stat-box"><span id="statRawLabel">候选框</span><strong id="statRaw">8400</strong></div>
+                    <div class="stat-box"><span id="statFilterLabel">过阈值</span><strong id="statFiltered">0</strong></div>
+                    <div class="stat-box is-accent"><span id="statKeepLabel">NMS 后</span><strong id="statKept">0</strong></div>
                   </div>
 
-                  <div class="controls">
+                  <div class="controls" id="controls">
                     <div class="control-row">
                       <label for="confSlider"><span data-i18n="demo.confLabel">置信度阈值</span><output id="confValue">0.25</output></label>
                       <input type="range" id="confSlider" min="0.05" max="0.95" step="0.01" value="0.25" />
@@ -337,8 +351,9 @@
                     </label>
                   </div>
 
-                  <div class="det-head"><span data-i18n="demo.instHead">分割实例</span><span id="instCountMeta" class="mono">0 个</span></div>
+                  <div class="det-head"><span id="instHeadLabel">分割实例</span><span id="instCountMeta" class="mono">0 个</span></div>
                   <ol class="det-list" id="instList"></ol>
+                  <ol class="det-list" id="semList" hidden></ol>
                   <p class="det-empty" id="instEmpty" hidden>这个阈值下没有检测到物体，试着把置信度阈值调低一点。</p>
                   <div class="sel-info" id="selInfo" hidden></div>
 
@@ -391,7 +406,7 @@
             <!-- 四步流程 -->
             <div class="pipeline-strip">
               <div class="pipeline-head"><span class="mini-label" data-i18n="demo.pipelineHead">刚才发生了什么？</span><span data-i18n="demo.pipelineSub">一次分割的四道工序</span></div>
-              <ol class="pipeline">
+              <ol class="pipeline" id="pipeline">
                 <li>
                   <span class="pl-num">1</span>
                   <div>
@@ -522,7 +537,7 @@
           <header class="section-head reveal">
             <div class="section-kicker"><span class="num">03</span><span class="line"></span><span data-i18n="anatomy.kicker">掩码解剖台 · MASK ANATOMY</span></div>
             <h2 id="anatomyTitle" data-i18n-html="anatomy.titleHtml">一张遮罩，<br class="br-wide" />是 32 张原型“调”出来的</h2>
-            <p class="section-lead" data-i18n-html="anatomy.leadHtml">
+            <p class="section-lead" id="anatomyLead" data-i18n-html="anatomy.leadHtml">
               模型不会为每个实例单独画一张图。它只输出 <strong>32 张共享原型</strong> 和每个实例的 <strong>32 个系数</strong>：把系数当成配方，对原型加权求和、过一遍 sigmoid，轮廓就出现了。下面用当前图片的真实数据拆给你看。
             </p>
           </header>
@@ -603,6 +618,67 @@
               <p class="anat-note" id="anatNote" data-i18n-html="anatomy.noteHtml">
                 求和范围从 32 张原型的全部，缩小到“只用前 k 张”时，IoU 会告诉你丢了多少细节——这就是 32 维系数“够不够用”的直接答案。
               </p>
+            </div>
+          </div>
+
+          <!-- 非 YOLOv8n-seg 模型：没有 32 张原型，换成文字 + 步骤解释 -->
+          <div class="anatomy-alt reveal" id="anatomyAltMaskrcnn" hidden>
+            <div class="anat-card">
+              <div class="anat-card-head">
+                <span class="lab-num">1</span>
+                <div>
+                  <h3 data-i18n="anatomy.mrcnnHead1">Mask R-CNN 没有“原型掩码”</h3>
+                  <p data-i18n="anatomy.mrcnnBody1">YOLOv8n-seg 属于“共用原型 + 每实例系数”的路线；Mask R-CNN 走的是另一条路：为每个候选区域单独跑一次小卷积网络，直接画出一张 28×28 的掩码。同一个任务，两套完全不同的设计。</p>
+                </div>
+              </div>
+            </div>
+            <div class="anat-card">
+              <div class="anat-card-head">
+                <span class="lab-num">2</span>
+                <div>
+                  <h3 data-i18n="anatomy.mrcnnHead2">一张实例掩码的旅程</h3>
+                  <p data-i18n="anatomy.mrcnnBody2">① 掩码头输入：RoIAlign 把该实例的候选区域对齐成 14×14 特征；② 4 层 3×3 卷积 + 反卷积上采样到 28×28；③ 为 80 个类别各预测一张 28×28 的 logits，只取分类头认定的那个类别；④ sigmoid 得到概率，每边补 1 圈 0 后放大到候选框大小，贴进 160×160 网格并按阈值二值化。</p>
+                </div>
+              </div>
+            </div>
+            <div class="anat-card">
+              <div class="anat-card-head">
+                <span class="lab-num">3</span>
+                <div>
+                  <h3 data-i18n="anatomy.mrcnnHead3">和原型方案的差别</h3>
+                  <p data-i18n="anatomy.mrcnnBody3">每张掩码只属于一个实例，天生把同类个体分开；代价是掩码头要逐区域计算，实例越多越慢。想对比“共用原型”的路线，切回 YOLOv8n-seg，下方的掩码解剖台会立刻恢复可用。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="anatomy-alt reveal" id="anatomyAltDeeplab" hidden>
+            <div class="anat-card">
+              <div class="anat-card-head">
+                <span class="lab-num">1</span>
+                <div>
+                  <h3 data-i18n="anatomy.deeplabHead1">DeepLabV3 不做实例，只做逐像素分类</h3>
+                  <p data-i18n="anatomy.deeplabBody1">它没有候选框、没有掩码头，也不区分同类个体：输出是一张 21 类（20 个 VOC 前景类 + 背景）的得分图，每个像素取分数最高的类别。画面里站着三个人，也只会得到一整片“人”。</p>
+                </div>
+              </div>
+            </div>
+            <div class="anat-card">
+              <div class="anat-card-head">
+                <span class="lab-num">2</span>
+                <div>
+                  <h3 data-i18n="anatomy.deeplabHead2">它是怎么“看全图”的</h3>
+                  <p data-i18n="anatomy.deeplabBody2">MobileNetV3 主干不断下采样得到高层特征；ASPP 模块用不同空洞率的卷积并行采样，兼顾大物体和细节；最后上采样回输入尺寸，逐像素做 21 类 softmax。没有 NMS，也没有阈值滑块——每个像素只认一个答案。</p>
+                </div>
+              </div>
+            </div>
+            <div class="anat-card">
+              <div class="anat-card-head">
+                <span class="lab-num">3</span>
+                <div>
+                  <h3 data-i18n="anatomy.deeplabHead3">和实例分割的差别</h3>
+                  <p data-i18n="anatomy.deeplabBody3">实例分割回答“哪几个个体、各自轮廓是什么”；语义分割只回答“这个像素属于哪一类”。切回 YOLOv8n-seg 或 Mask R-CNN，就能在同一张图上看到“分开数”和“只按类别涂色”的区别。</p>
+                </div>
+              </div>
             </div>
           </div>
         </div>

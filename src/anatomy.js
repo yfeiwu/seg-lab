@@ -198,6 +198,26 @@ function topKIndices(coeffs, k) {
   return order.slice(0, k);
 }
 
+/* ---------- 随模型切换：YOLO 用原型解剖台，Mask R-CNN / DeepLabV3 换成说明卡片 ---------- */
+function syncModelSection(snap) {
+  const id = snap.modelId || 'yolov8n-seg';
+  const lab = document.querySelector('.anatomy-lab');
+  if (lab) lab.hidden = id !== 'yolov8n-seg';
+  const altM = $('#anatomyAltMaskrcnn');
+  const altD = $('#anatomyAltDeeplab');
+  if (altM) altM.hidden = id !== 'maskrcnn';
+  if (altD) altD.hidden = id !== 'deeplabv3';
+  const title = $('#anatomyTitle');
+  const lead = $('#anatomyLead');
+  const key = id === 'maskrcnn' ? 'mrcnn' : id === 'deeplabv3' ? 'deeplab' : null;
+  if (title) title.innerHTML = t(key ? `anatomy.${key}TitleHtml` : 'anatomy.titleHtml');
+  if (lead) lead.innerHTML = t(key ? `anatomy.${key}LeadHtml` : 'anatomy.leadHtml');
+  const kSlider = $('#kSlider');
+  const mSlider = $('#mSlider');
+  if (kSlider && id !== 'yolov8n-seg') kSlider.disabled = true;
+  if (mSlider && id !== 'yolov8n-seg') mSlider.disabled = true;
+}
+
 /* ---------- 主更新 ---------- */
 function setEmpty(empty) {
   const kSlider = $('#kSlider');
@@ -225,6 +245,7 @@ function setEmpty(empty) {
 function update(referenceChanged = false) {
   const snap = state.detector ? state.detector.getSnapshot() : null;
   if (!snap) return;
+  syncModelSection(snap);
   state.protos = snap.protos;
   state.dets = snap.detections;
   state.selected = snap.selected;
@@ -255,6 +276,10 @@ function update(referenceChanged = false) {
   }
 
   state.active = idx;
+  const kEl = $('#kSlider');
+  const mEl = $('#mSlider');
+  if (kEl) kEl.disabled = false;
+  if (mEl) mEl.disabled = false;
   const target = $('#anatTarget');
   if (target) {
     target.textContent = t('anatomy.target', {
